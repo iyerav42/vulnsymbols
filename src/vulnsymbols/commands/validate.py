@@ -45,6 +45,18 @@ def run_validate(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def run_fmt(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    changed = 0
+    for path in iter_record_files(root):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        text = dumps(data)
+        if path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8")
+            changed += 1
+    print(f"{changed} records reformatted")
+    return 0
+
 def register(subparsers: argparse._SubParsersAction) -> None:
     validate = subparsers.add_parser("validate", help="check every record in a feed directory")
     validate.add_argument("root", nargs="?", default=".", help="feed root (default: .)")
@@ -52,3 +64,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "--drafts", action="store_true", help="allow records that are not reviewed yet"
     )
     validate.set_defaults(func=run_validate)
+
+    fmt = subparsers.add_parser("fmt", help="rewrite records in canonical format")
+    fmt.add_argument("root", nargs="?", default=".", help="feed root (default: .)")
+    fmt.set_defaults(func=run_fmt)
