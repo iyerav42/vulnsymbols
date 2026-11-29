@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from importlib import resources
+from jsonschema import Draft202012Validator
+from vulnsymbols.naming import validate_import
 
 METHODS = ("curated", "ghsa", "extracted")
 
@@ -94,4 +98,46 @@ class Record:
         )
 
 def utc_now() -> str:
-    return datetime.now(UTC).replace(microsecond=0).isoformat()
+    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+def _is_utc_timestamp(value: str) -> bool:
+    if not value.endswith("Z"):
+        return False
+    try:
+        datetime.fromisoformat(value[:-1] + "+00:00")
+    except ValueError:
+        return False
+    return True
+
+def validate_record(data: dict[str, Any], *, published: bool = True) -> list[str]:
+    """Return every problem with a record as readable strings (empty list when valid).
+
+    ``published=True`` applies the feed's extra rule: curated and extracted records must
+    name the reviewer who approved them. Drafts awaiting review use ``published=False``.
+    """
+
+    schema_text = resources.files("vulnsymbols.schema").joinpath("record.schema.json").read_text("utf-8")
+    validator = Draft202012Validator(json.loads(schema_text))
+
+    errors = [
+        f"{'/'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
+        for e in sorted(validator.iter_errors(data), key=lambda e: list(e.absolute_path))
+    ]
+    if errors:
+        return errors
+
+    if not _is_utc_timestamp(data["modified"]):
+        errors.append(f"modified: {data['modified']!r} is not an RFC 3339 UTC timestamp")
+
+    for n, item in enumerate(data["affected"]):
+        ecosystem = item["package"]["ecosystem"]
+        package = item["package"]["name"]
+        for entry in item["ecosystem_specific"]["imports"]:
+            errors += [
+                f"affected/{n}: {msg}"
+                for msg in validate_import(ecosystem, package, entry["path"], entry["symbols"])
+            ]
+        prov = item["database_specific"]["vulnsymbols"]
+        if published and prov["method"] != "ghsa" and not prov.get("reviewed_by"):
+            errors.append(f"affected/{n}: {prov['method']} records need reviewed_by")
+    return errors
