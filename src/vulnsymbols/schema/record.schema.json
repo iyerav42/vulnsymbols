@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vulnsymbols/vulnsymbols/schema/record.schema.json",
+  "title": "vulnsymbols overlay record",
+  "description": "A subset of the OSV schema that adds vulnerable function symbols to an existing advisory, keyed by its ID.",
+  "type": "object",
+  "required": ["id", "modified", "affected"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "description": "The upstream advisory ID this record enriches (GHSA, PYSEC, CVE, ...).",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]*-[A-Za-z0-9._:-]+$"
+    },
+    "modified": {
+      "description": "RFC 3339 UTC timestamp of the last change to this record.",
+      "type": "string"
+    },
+    "aliases": {
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "affected": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/affected"}
+    }
+  },
+  "$defs": {
+    "affected": {
+      "type": "object",
+      "required": ["package", "ecosystem_specific", "database_specific"],
+      "additionalProperties": false,
+      "properties": {
+        "package": {
+          "type": "object",
+          "required": ["ecosystem", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "ecosystem": {"enum": ["npm", "PyPI"]},
+            "name": {"type": "string", "minLength": 1}
+          }
+        },
+        "ecosystem_specific": {
+          "type": "object",
+          "required": ["imports"],
+          "additionalProperties": false,
+          "properties": {
+            "imports": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["path", "symbols"],
+                "additionalProperties": false,
+                "properties": {
+                  "path": {"type": "string", "minLength": 1},
+                  "symbols": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {"type": "string", "minLength": 1}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "database_specific": {
+          "type": "object",
+          "required": ["vulnsymbols"],
+          "additionalProperties": false,
+          "properties": {"vulnsymbols": {"$ref": "#/$defs/provenance"}}
+        }
+      }
+    },
+    "provenance": {
+      "description": "Where the symbol list came from, so users know how far to trust it.",
+      "type": "object",
+      "required": ["method"],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "description": "curated: written by a person; ghsa: copied from the GitHub Advisory Database; extracted: found by the vulnsymbols pipeline from the fix, then reviewed.",
+          "enum": ["curated", "ghsa", "extracted"]
+        },
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "fix": {"description": "The change the symbols were derived from, e.g. a commit URL or 'registry-diff 4.2.0..4.2.1'.", "type": "string"},
+        "reviewed_by": {"type": "string", "minLength": 1},
+        "notes": {"type": "string"}
+      },
+      "if": {"properties": {"method": {"const": "extracted"}}},
+      "then": {"required": ["confidence", "fix"]}
+    }
+  }
+}
