@@ -17,14 +17,29 @@ from vulnsymbols.store import record_path, write_record
 
 
 def parse_import(value: str) -> ImportEntry:
+    """Parse one ``--import`` value of the form ``PATH=SYMBOL[,SYMBOL...]``.
+
+    Whitespace around the path and each symbol is stripped, and empty symbols
+    are dropped. Raises ``argparse.ArgumentTypeError`` when the ``=`` is missing,
+    the path is empty, or no symbols remain, so argparse reports a usage error.
+    """
     path, sep, symbols = value.partition("=")
     names = [s.strip() for s in symbols.split(",") if s.strip()]
     if not sep or not path.strip() or not names:
-        raise argparse.ArgumentTypeError(f"[CURATE] expected PATH=SYMBOL[,SYMBOL...], got {value!r}")
+        raise argparse.ArgumentTypeError(
+            f"[CURATE] expected PATH=SYMBOL[,SYMBOL...], got {value!r}"
+        )
     return ImportEntry(path.strip(), names)
 
 
 def run_curate(args: argparse.Namespace) -> int:
+    """Build a curated record from the parsed arguments and write it to the feed.
+
+    The record is validated first; any errors are printed and nothing is written.
+    An existing record at the target path is only replaced when ``--force`` is set.
+    Returns the process exit code: 0 on success, 1 on a validation error or an
+    existing file.
+    """
     record = Record(
         id=args.id,
         aliases=args.alias or [],
@@ -56,6 +71,7 @@ def run_curate(args: argparse.Namespace) -> int:
 
 
 def register(subparsers: argparse._SubParsersAction) -> None:
+    """Add the ``curate`` subcommand and its options, dispatching to ``run_curate``."""
     parser = subparsers.add_parser("curate", help="write a hand-curated record")
     parser.add_argument("id", help="upstream advisory ID, e.g. GHSA-xxxx-xxxx-xxxx")
     parser.add_argument("--ecosystem", required=True, choices=ECOSYSTEMS)

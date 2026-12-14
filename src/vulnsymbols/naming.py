@@ -27,18 +27,28 @@ _JS_EXTENSIONS = (".js", ".cjs", ".mjs", ".ts", ".cts", ".mts")
 
 
 def _is_python_ident(part: str) -> bool:
+    """Return whether ``part`` is a Python identifier that is not a keyword."""
     return part.isidentifier() and not keyword.iskeyword(part)
 
 
 def is_python_module_path(path: str) -> bool:
+    """Return whether ``path`` is a dotted module path such as ``jinja2.sandbox``."""
     return bool(path) and all(_is_python_ident(p) for p in path.split("."))
 
 
 def is_python_symbol(symbol: str) -> bool:
+    """Return whether ``symbol`` is a dotted qualified name such as
+    ``SandboxedEnvironment.call``.
+    """
     return bool(symbol) and all(_is_python_ident(p) for p in symbol.split("."))
 
 
 def is_js_file_path(path: str, package: str) -> bool:
+    """Return whether ``path`` names a JavaScript or TypeScript file inside ``package``.
+
+    The path must start with ``<package>/``, have no empty, ``.`` or ``..`` segments,
+    and end in one of the recognised script extensions.
+    """
     if not path.startswith(package + "/"):
         return False
     inner = path[len(package) + 1 :]
@@ -49,6 +59,7 @@ def is_js_file_path(path: str, package: str) -> bool:
 
 
 def is_js_symbol(symbol: str) -> bool:
+    """Return whether ``symbol`` is a dotted JavaScript name such as ``Parser.readChunk``."""
     return bool(symbol) and all(_JS_IDENT.match(p) for p in symbol.split("."))
 
 

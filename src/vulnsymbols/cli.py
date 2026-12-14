@@ -11,10 +11,19 @@ from collections.abc import Sequence
 
 from vulnsymbols import __version__
 
-COMMAND_MODULES: list[str] = []
+COMMAND_MODULES: list[str] = [
+    "vulnsymbols.commands.validate",
+    "vulnsymbols.commands.curate",
+    "vulnsymbols.commands.import_ghsa",
+]
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the top-level argument parser.
+
+    Imports every module in ``COMMAND_MODULES`` and lets each register its own
+    subcommand.
+    """
     parser = argparse.ArgumentParser(
         prog="vulnsymbols",
         description="Vulnerable function symbols for npm and PyPI advisories.",
@@ -27,6 +36,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Run the CLI with ``argv`` (or ``sys.argv[1:]`` when ``None``).
+
+    Prints help and returns 0 when no subcommand is given; otherwise returns the
+    subcommand's exit code.
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

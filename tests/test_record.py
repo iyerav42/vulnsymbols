@@ -1,3 +1,5 @@
+"""Tests for the record model and ``validate_record``."""
+
 import copy
 
 import pytest
@@ -32,14 +34,17 @@ VALID = {
 
 
 def test_valid_record():
+    """The sample record passes validation."""
     assert validate_record(VALID) == []
 
 
 def test_round_trip():
+    """``from_dict`` then ``to_dict`` reproduces the original data."""
     assert Record.from_dict(VALID).to_dict() == VALID
 
 
 def test_built_record_is_valid():
+    """A record built from the dataclasses passes validation."""
     record = Record(
         id="PYSEC-2026-12",
         modified="2026-11-28T00:00:00Z",
@@ -56,6 +61,7 @@ def test_built_record_is_valid():
 
 
 def _mutate(path_fn):
+    """Return a deep copy of ``VALID`` after applying ``path_fn`` to it."""
     data = copy.deepcopy(VALID)
     path_fn(data)
     return data
@@ -79,11 +85,13 @@ def _mutate(path_fn):
     ],
 )
 def test_invalid_records(mutation, fragment):
+    """Each broken record yields an error containing ``fragment``."""
     errors = validate_record(_mutate(mutation))
     assert any(fragment in e for e in errors), errors
 
 
 def test_review_required_only_when_published():
+    """Missing ``reviewed_by`` is an error for published records but not for drafts."""
     draft = _mutate(
         lambda d: d["affected"][0]["database_specific"]["vulnsymbols"].pop("reviewed_by")
     )
@@ -92,6 +100,7 @@ def test_review_required_only_when_published():
 
 
 def test_ghsa_records_do_not_need_reviewer():
+    """``ghsa`` records pass without a reviewer."""
     data = _mutate(
         lambda d: d["affected"][0]["database_specific"].update(vulnsymbols={"method": "ghsa"})
     )

@@ -1,3 +1,5 @@
+"""Tests for ``vulnsymbols curate``."""
+
 import argparse
 
 import pytest
@@ -21,6 +23,7 @@ ARGS = [
 
 
 def test_parse_import():
+    """``parse_import`` splits and trims symbols and rejects a missing ``=``."""
     entry = parse_import("pkg.mod=f, Cls.m")
     assert (entry.path, entry.symbols) == ("pkg.mod", ["f", "Cls.m"])
     with pytest.raises(argparse.ArgumentTypeError):
@@ -28,6 +31,7 @@ def test_parse_import():
 
 
 def test_curate_writes_valid_record(tmp_path):
+    """``curate`` writes a reviewed record that ``validate`` accepts."""
     assert main([*ARGS, "--root", str(tmp_path)]) == 0
     data = read_record(tmp_path / "advisories" / "npm" / "GHSA-abcd-efgh-ijkl.json")
     affected = data["affected"][0]
@@ -43,6 +47,7 @@ def test_curate_writes_valid_record(tmp_path):
 
 
 def test_curate_refuses_overwrite(tmp_path, capsys):
+    """``curate`` replaces an existing record only with ``--force``."""
     assert main([*ARGS, "--root", str(tmp_path)]) == 0
     assert main([*ARGS, "--root", str(tmp_path)]) == 1
     assert "already exists" in capsys.readouterr().out
@@ -50,6 +55,7 @@ def test_curate_refuses_overwrite(tmp_path, capsys):
 
 
 def test_curate_rejects_bad_names(tmp_path, capsys):
+    """``curate`` writes nothing when an npm path is outside the package."""
     bad = [
         a if a != "example-lib/lib/parse.js=parseHeader, Parser.readChunk" else "parse.js=f"
         for a in ARGS

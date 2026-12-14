@@ -11,6 +11,11 @@ from vulnsymbols.store import dumps, iter_record_files, record_path
 
 
 def check_file(root: Path, path: Path, *, published: bool) -> list[str]:
+    """Return every problem with one record file (empty list when it is fine).
+
+    Checks that the file is readable JSON, passes ``validate_record``, sits at its
+    expected path under ``root`` and is in canonical format.
+    """
     try:
         text = path.read_text(encoding="utf-8")
         data = json.loads(text)
@@ -32,6 +37,11 @@ def check_file(root: Path, path: Path, *, published: bool) -> list[str]:
 
 
 def run_validate(args: argparse.Namespace) -> int:
+    """Check every record in the feed and print each problem.
+
+    With ``--drafts``, unreviewed records are accepted. Returns 1 if any file has a
+    problem, else 0.
+    """
     root = Path(args.root)
     files = list(iter_record_files(root))
     failed = 0
@@ -46,6 +56,7 @@ def run_validate(args: argparse.Namespace) -> int:
 
 
 def run_fmt(args: argparse.Namespace) -> int:
+    """Rewrite every record that is not in canonical format. Always returns 0."""
     root = Path(args.root)
     changed = 0
     for path in iter_record_files(root):
@@ -57,7 +68,11 @@ def run_fmt(args: argparse.Namespace) -> int:
     print(f"{changed} records reformatted")
     return 0
 
+
 def register(subparsers: argparse._SubParsersAction) -> None:
+    """Add the ``validate`` and ``fmt`` subcommands, dispatching to ``run_validate`` and
+    ``run_fmt``.
+    """
     validate = subparsers.add_parser("validate", help="check every record in a feed directory")
     validate.add_argument("root", nargs="?", default=".", help="feed root (default: .)")
     validate.add_argument(
